@@ -39,7 +39,9 @@ def fake_yahoo(now, days=(20, 28, 31, 45), quotes_age=timedelta(minutes=15), spo
 
     def chain(expiry):
         T = (pd.Timestamp(expiry + " 16:00", tz=NY) - asof).total_seconds() / (365.25 * 86400)
-        c, _, _ = synthetic_chain(T=T)
+        # 0.1% price noise: 0.5% (the default) moves a 20-30 day parity rate by up to 4.8 points, far more
+        # than real SPX quotes do, and would trip the rate checks on a correct fit.
+        c, _, _ = synthetic_chain(T=T, noise=0.001)
         blank = 0.0 if empty_quotes else 1.0
         root = "SPX" if expiry in am_only else "SPXW"
         side = lambda mid: pd.DataFrame({"contractSymbol": [f"{root}000000C{int(k * 1000):08d}" for k in c["strike"]],
@@ -209,22 +211,63 @@ def test_success_later_in_the_day_clears_that_days_skip():
 
 def test_quality_flags_name_the_failed_check():
     """Rows are always written; failed checks are flagged by name, never silently dropped."""
-    good = {"mass": 1.0, "mean_vs_fwd_bp": 2.0, "fit_rmse": 0.004, "rate": 0.04}
+    good = {"mass": 1.0, "mean_vs_fwd_bp": 2.0, "fit_rmse": 0.004, "rate": 0.04, "n_parity": 300}
     ok30 = {"mass": 1.0, "mean_vs_fwd_bp": 1.0, "neg_mass": 0.0, "weight_near": 0.4}
     assert daily.quality_flags({"near": good, "next": good}, ok30) == []
-    flags = daily.quality_flags({"near": {**good, "mass": 0.99}, "next": {**good, "rate": 0.15}},
+    flags = daily.quality_flags({"near": {**good, "mass": 0.99}, "next": {**good, "rate": 0.075}},
                                 {**ok30, "mean_vs_fwd_bp": 45.0, "neg_mass": 2e-5})
-    assert flags == ["near: mass 0.9900", "next: implied rate 15.00%",
+    assert flags == ["near: mass 0.9900", "next: implied rate 7.50%", "rates: near vs next 350 bp apart",
                      "30d: mean vs forward 45.0 bp", "30d: negative mass 2.0e-05"], flags
 
 
 def test_nan_and_extrapolation_are_flagged():
     """A NaN fails every comparison, so it must be flagged explicitly; so must a 30-day point outside
     the two expiries (interpolation weight outside [0, 1])."""
-    good = {"mass": 1.0, "mean_vs_fwd_bp": 2.0, "fit_rmse": 0.004, "rate": 0.04}
+    good = {"mass": 1.0, "mean_vs_fwd_bp": 2.0, "fit_rmse": 0.004, "rate": 0.04, "n_parity": 300}
     flags = daily.quality_flags({"near": {**good, "fit_rmse": float("nan")}, "next": good},
                                 {"mass": float("nan"), "mean_vs_fwd_bp": 1.0, "neg_mass": 0.0, "weight_near": 1.2})
     assert flags == ["near: SVI error nan vol pts", "30d: mass nan", "30d: extrapolated, weight_near 1.200"], flags
+
+
+def test_implied_rate_outside_2_to_7_percent_is_flagged():
+    """Parity rates so far were 4.0-6.3% with T-bills at 4.1-4.2%; 2-7% is a coarse guard."""
+    good = {"mass": 1.0, "mean_vs_fwd_bp": 2.0, "fit_rmse": 0.004, "rate": 0.04, "n_parity": 300}
+    ok30 = {"mass": 1.0, "mean_vs_fwd_bp": 1.0, "neg_mass": 0.0, "weight_near": 0.5}
+    low = daily.quality_flags({"near": {**good, "rate": 0.019}, "next": {**good, "rate": 0.025}}, ok30)
+    high = daily.quality_flags({"near": {**good, "rate": 0.071}, "next": {**good, "rate": 0.065}}, ok30)
+    edge = daily.quality_flags({"near": {**good, "rate": 0.02}, "next": {**good, "rate": 0.0299}}, ok30)
+    assert low == ["near: implied rate 1.90%"], low
+    assert high == ["near: implied rate 7.10%"], high
+    assert edge == [], edge
+
+
+def test_rates_of_neighbouring_expiries_more_than_100_bp_apart_are_flagged():
+    """The two expiries are 1-4 days apart: their parity rates differed by 26-91 bp so far (noise);
+    over 100 bp one of them is off. A NaN rate fails the check too."""
+    good = {"mass": 1.0, "mean_vs_fwd_bp": 2.0, "fit_rmse": 0.004, "rate": 0.05, "n_parity": 300}
+    ok30 = {"mass": 1.0, "mean_vs_fwd_bp": 1.0, "neg_mass": 0.0, "weight_near": 0.5}
+    close = daily.quality_flags({"near": good, "next": {**good, "rate": 0.041}}, ok30)
+    apart = daily.quality_flags({"near": {**good, "rate": 0.0401}, "next": {**good, "rate": 0.0513}}, ok30)
+    nan = daily.quality_flags({"near": good, "next": {**good, "rate": float("nan")}}, ok30)
+    assert close == [], close
+    assert apart == ["rates: near vs next 112 bp apart"], apart
+    assert "rates: near vs next nan bp apart" in nan, nan
+
+
+def test_few_parity_strikes_are_flagged_only_on_an_expiry_that_carries_weight():
+    """Under 20 strikes with both quotes, the forward and the rate rest on little; that matters only
+    for an expiry with at least a quarter of the 30-day weight (2026-12-03: next had 18 at 0.49)."""
+    good = {"mass": 1.0, "mean_vs_fwd_bp": 2.0, "fit_rmse": 0.004, "rate": 0.05, "n_parity": 300}
+    ok30 = {"mass": 1.0, "mean_vs_fwd_bp": 1.0, "neg_mass": 0.0}
+    thin_next = {"near": good, "next": {**good, "n_parity": 18}}
+    heavy = daily.quality_flags(thin_next, {**ok30, "weight_near": 0.508})
+    light = daily.quality_flags(thin_next, {**ok30, "weight_near": 0.757})
+    thin_near = daily.quality_flags({"near": {**good, "n_parity": 19}, "next": good}, {**ok30, "weight_near": 0.25})
+    enough = daily.quality_flags({"near": {**good, "n_parity": 20}, "next": good}, {**ok30, "weight_near": 0.9})
+    assert heavy == ["next: 18 parity strikes at weight 0.49"], heavy
+    assert light == [], light
+    assert thin_near == ["near: 19 parity strikes at weight 0.25"], thin_near
+    assert enough == [], enough
 
 
 def test_quotes_stale_but_spot_fresh_is_still_a_closed_market():
