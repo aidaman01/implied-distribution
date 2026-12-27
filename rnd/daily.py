@@ -35,7 +35,6 @@ DRIFT_TOL_BP = 30.0                     # |mean of density / forward - 1|, basis
 RMSE_TOL = 0.01                         # SVI fit error, 1 vol point
 # Implied rate from put-call parity. Nov-Dec 2026: 4.0-6.3% with 1-2 month T-bills at 4.1-4.2%.
 RATE_RANGE = (0.02, 0.07)
-RATE_GAP_TOL_BP = 100.0                 # |near rate - next rate|: 26-91 bp seen for expiries 1-4 days apart
 MIN_N_PARITY = 20                       # strikes with both a call and a put quote...
 MIN_WEIGHT_FOR_COUNT = 0.25             # ...checked on an expiry with at least this 30-day weight
 NEG_MASS_TOL = 1e-5                     # negative probability after interpolation
@@ -150,9 +149,6 @@ def quality_flags(slices: dict, r30: dict) -> list[str]:
             flags.append(f"{side}: implied rate {s['rate']:.2%}")
         if not weights[side] < MIN_WEIGHT_FOR_COUNT and not s["n_parity"] >= MIN_N_PARITY:
             flags.append(f"{side}: {s['n_parity']} parity strikes at weight {weights[side]:.2f}")
-    gap_bp = abs(slices["near"]["rate"] - slices["next"]["rate"]) * 1e4
-    if not gap_bp <= RATE_GAP_TOL_BP:
-        flags.append(f"rates: near vs next {gap_bp:.0f} bp apart")
     if not abs(r30["mass"] - 1) < MASS_TOL:
         flags.append(f"30d: mass {r30['mass']:.4f}")
     if not abs(r30["mean_vs_fwd_bp"]) < DRIFT_TOL_BP:

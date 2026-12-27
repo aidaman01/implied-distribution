@@ -216,7 +216,7 @@ def test_quality_flags_name_the_failed_check():
     assert daily.quality_flags({"near": good, "next": good}, ok30) == []
     flags = daily.quality_flags({"near": {**good, "mass": 0.99}, "next": {**good, "rate": 0.075}},
                                 {**ok30, "mean_vs_fwd_bp": 45.0, "neg_mass": 2e-5})
-    assert flags == ["near: mass 0.9900", "next: implied rate 7.50%", "rates: near vs next 350 bp apart",
+    assert flags == ["near: mass 0.9900", "next: implied rate 7.50%",
                      "30d: mean vs forward 45.0 bp", "30d: negative mass 2.0e-05"], flags
 
 
@@ -241,17 +241,19 @@ def test_implied_rate_outside_2_to_7_percent_is_flagged():
     assert edge == [], edge
 
 
-def test_rates_of_neighbouring_expiries_more_than_100_bp_apart_are_flagged():
-    """The two expiries are 1-4 days apart: their parity rates differed by 26-91 bp so far (noise);
-    over 100 bp one of them is off. A NaN rate fails the check too."""
+def test_rates_apart_but_within_range_are_not_flagged():
+    """A gap check (over 100 bp between the two expiries) ran 2026-12-04 to 2026-12-23: it fired on 7 of
+    14 rows and never caught a problem the range check missed; a 1-point rate error moves a 30-day
+    discount factor by ~0.08%.
+    Only the 2-7% range is checked; it still catches a NaN rate and the one gross outlier (50%)."""
     good = {"mass": 1.0, "mean_vs_fwd_bp": 2.0, "fit_rmse": 0.004, "rate": 0.05, "n_parity": 300}
     ok30 = {"mass": 1.0, "mean_vs_fwd_bp": 1.0, "neg_mass": 0.0, "weight_near": 0.5}
-    close = daily.quality_flags({"near": good, "next": {**good, "rate": 0.041}}, ok30)
-    apart = daily.quality_flags({"near": {**good, "rate": 0.0401}, "next": {**good, "rate": 0.0513}}, ok30)
+    apart = daily.quality_flags({"near": {**good, "rate": 0.0272}, "next": {**good, "rate": 0.0426}}, ok30)
     nan = daily.quality_flags({"near": good, "next": {**good, "rate": float("nan")}}, ok30)
-    assert close == [], close
-    assert apart == ["rates: near vs next 112 bp apart"], apart
-    assert "rates: near vs next nan bp apart" in nan, nan
+    outlier = daily.quality_flags({"near": {**good, "rate": 0.5026}, "next": {**good, "rate": 0.0511}}, ok30)
+    assert apart == [], apart
+    assert nan == ["next: implied rate nan%"], nan
+    assert outlier == ["near: implied rate 50.26%"], outlier
 
 
 def test_few_parity_strikes_are_flagged_only_on_an_expiry_that_carries_weight():
