@@ -174,6 +174,20 @@ Out of sample, forecasting each day from 2000 with models refitted every 21 days
 
 Caveats: 20 crash episodes in 35 years is a small number, and the bucket rates rest on a handful each; the stand-in is a lognormal on VIX, not the daily series' density; one month of the daily series is the whole bridge. The tables are summary statistics; the Cboe and Yahoo series themselves are not in this repository (Data sources and licences).
 
+## Pre-registered test of the daily series
+
+Written on 2026-12-27, before the data exist, so that the eventual test cannot be fitted to them. The analysis code does not exist yet; when it is written it must follow these definitions, and any departure will be reported as one.
+
+**Data.** All rows of `data/daily_crash_prob.csv` from 2026-11-24 on; the same test on rows with `quality_ok = True` only is reported next to it. Outcomes as in History: the S&P 500 close 30 calendar days after the row's date (the next close if that is not a trading day), a fall of more than 10% as the crash, the realized vol of daily log returns in between; S&P 500 and VIX closes from the same sources. The stand-in is `lognormal_drop_prob` of that day's VIX close.
+
+**When.** First at 500 rows with a full 30-day outcome (around the end of 2028) if they contain at least 3 crash episodes (defined as in History). With fewer, H1 and H4 are tested then, and H2 and H3 at every further 250 rows until there are 3 episodes.
+
+**Hypotheses.**
+- **H1, overpricing.** The mean of `p_drop10_market` exceeds the frequency of crashes. Ratio of the two with a 95% interval from a moving-block bootstrap (21-day blocks, 10,000 resamples); supported if the interval lies above 1. Expected from History: roughly 3.
+- **H2, the question of this project.** The daily crash probability forecasts crashes at least as well as the stand-in. Both are raw probabilities, so nothing is fitted: Brier scores compared by a Diebold-Mariano test on the daily loss difference with Newey-West errors (21 lags). Better if t > 1.96, worse if t < −1.96, otherwise no difference.
+- **H3, tail beyond VIX.** The part of `p_drop10_market` that VIX does not explain (the residual of a regression on VIX) adds nothing to forecasting realized vol or crashes: Newey-West t of the residual in a regression on VIX and the residual, |t| < 1.96. Expected from SKEW's result in History.
+- **H4, volatility.** The daily `atm_vol_30d` forecasts realized vol as well as VIX: out-of-sample squared errors of the two one-variable regressions (refitted every 21 days on known outcomes, from row 250), compared by the same Diebold-Mariano test.
+
 ## How to run
 
 ```
