@@ -129,6 +129,51 @@ One month of risk-neutral prices is a description, not a test of prediction.
 
 **Run it yourself** (inside 15:30–16:15 New York on a trading day, otherwise it exits with a message): `python -m rnd.daily`. Tests, without network: `python tests/test_daily.py`.
 
+## History: VIX and SKEW since 1990
+
+**Why.** The daily series needs years and several crashes before it can test anything. Over its first 20 days, though, its 30-day crash probability was explained almost entirely by VIX, so VIX's history since 1990 can stand in for it. SKEW, Cboe's tail index computed from the same SPX options, is tested for what it adds beyond VIX. Code: [`rnd/history.py`](rnd/history.py); `python -m rnd.history download`, then `python -m rnd.history report`. The study window is fixed, 1990-01-02 to 2026-12-24: 9,273 days with a full 30-day window after them. Outcomes are defined as in the daily series: the S&P 500 close 30 calendar days later (the next close if that day is not a trading day), and the realized vol of daily log returns in between.
+
+**Bridge: the daily series against VIX and SKEW** (20 days, VIX 15.7–28.3).
+
+| Daily series | against | Result |
+|---|---|---|
+| 30-day ATM vol | VIX | correlation 0.98; VIX 4.3 points higher on average (it prices the whole smile) |
+| P(drop > 10%) | VIX | R² 0.96; with SKEW added, 0.97 |
+| P(drop > 2 sd) | VIX | R² 0.83 |
+| Skewness of the density | skewness implied by SKEW (SKEW = 100 − 10·S) | correlation −0.13 |
+| P(drop > 2 sd) | SKEW | correlation −0.75 |
+
+The crash probability tracks VIX. SKEW is not a stand-in for the tail of the daily series and over these 20 days moved the other way: SKEW was high when VIX was low (correlation −0.74), while the daily tail, in standard deviations, was fatter when VIX was high. Both are risk-neutral and come from the same options; SKEW leans on the farthest puts, priced near the minimum tick, and the daily skewness on the SVI extrapolation (see Limits). Twenty days cannot say which is right. As the historical stand-in for the crash probability the study uses a lognormal with VIX as its vol: correlation 0.98 with the daily P(drop > 10%) and a median ratio of 0.96, but the daily series ran at 2.3 times the stand-in at VIX 15.7 and 0.72 times at VIX 28.3. VIX and SKEW are 16:15 closes; the daily snapshot is about an hour earlier.
+
+**How often the S&P 500 really fell more than 10% in 30 days, by VIX on the first day.** Over all days: 1.81%, in 20 separate episodes (days more than 30 days apart start a new one; an episode spanning two buckets counts in each).
+
+| VIX | Days | Fell > 10% | Episodes | Option-implied (stand-in) | Implied / real |
+|---|---|---|---|---|---|
+| < 15 | 2,960 | 0.20% | 1 | 0.28% | 1.4 |
+| 15–20 | 2,884 | 1.14% | 11 | 1.87% | 1.6 |
+| 20–25 | 1,822 | 3.13% | 13 | 5.31% | 1.7 |
+| 25–30 | 870 | 2.41% | 7 | 9.44% | 3.9 |
+| 30–40 | 529 | 5.10% | 4 | 14.60% | 2.9 |
+| > 40 | 208 | 11.54% | 3 | 24.84% | 2.2 |
+
+**Does SKEW add anything to VIX?** Regressions of the next 30 days on today's VIX, and on VIX and SKEW; Newey-West t-statistics with 21 lags, because windows starting on consecutive days share 29 days. "Without crises" drops every day whose window touches 2008-09-01 to 2009-03-31 or 2020-02-15 to 2020-04-30.
+
+| Next 30 days | Sample | VIX coefficient (t) | R², VIX | R², VIX + SKEW | SKEW, per 10 points (t) |
+|---|---|---|---|---|---|
+| Realized vol, vol points | all, 9,273 days | 0.88 (15.9) | 0.516 | 0.516 | −0.02 (−0.09) |
+| Realized vol, vol points | without crises, 9,032 | 0.76 (23.0) | 0.484 | 0.484 | −0.06 (−0.38) |
+| Fell > 10% (0 or 1) | all | 0.0025 (3.2) | 0.021 | 0.022 | −0.0009 (−0.37) |
+| Fell > 10% (0 or 1) | without crises | 0.0012 (2.4) | 0.005 | 0.005 | −0.0014 (−0.90) |
+
+Out of sample, forecasting each day from 2000 with models refitted every 21 days on outcomes already known, adding SKEW made forecasts slightly worse: out-of-sample R² over VIX alone −0.0077 for realized vol and −0.0030 for the crash indicator (the Brier skill score).
+
+**What this says.**
+- **VIX predicts realized vol well** (R² 0.52) **and crashes weakly but significantly**: each VIX point adds 0.25 percentage points to the chance of a 10% fall (t 3.2), from 0.2% of days below VIX 15 to 11.5% above 40. Crashes are rare, so R² stays at 0.02.
+- **Options overprice crashes at every VIX level**, by 1.4 to 3.9 times on the stand-in. That is the crash-insurance premium (risk-neutral, not real-world). Taken at face value, the bridge puts the daily series' own probability at roughly three times the real frequency at both ends (2.3 × 0.28% against 0.20% below VIX 15; 0.72 × 9.44% against 2.41% at 25–30), an extrapolation from 20 days.
+- **SKEW adds nothing beyond VIX**: not for vol, not for crashes, not without the crises, not out of sample. Whatever SKEW measures about the far left tail, it did not help forecast the next 30 days in 1990–2026.
+
+Caveats: 20 crash episodes in 35 years is a small number, and the bucket rates rest on a handful each; the stand-in is a lognormal on VIX, not the daily series' density; one month of the daily series is the whole bridge. The tables are summary statistics; the Cboe and Yahoo series themselves are not in this repository (Data sources and licences).
+
 ## How to run
 
 ```
@@ -151,7 +196,7 @@ Live data comes from Yahoo Finance (free, via yfinance). Run it during US market
 
 ## Tests
 
-`python tests/test_rnd.py`: 18 tests, about 65 seconds on a MacBook Air (M-series); most of it is the 27-expiry surface fit. `python tests/test_daily.py`: 24 tests of the daily snapshot on simulated Yahoo data, without network, about 11 seconds. Every test checks a known answer or a no-arbitrage fact: the Heston reference, parity, density recovery from noisy quotes, all 27 real expiries, the live loader on simulated Yahoo data (stale quotes, closed market), the surface's calendar no-arbitrage, and the CLI. GitHub Actions runs them on every push with Python 3.12 and 3.13.
+`python tests/test_rnd.py`: 18 tests, about 65 seconds on a MacBook Air (M-series); most of it is the 27-expiry surface fit. `python tests/test_daily.py`: 24 tests of the daily snapshot on simulated Yahoo data, without network, about 11 seconds. `python tests/test_history.py`: 11 tests of the VIX/SKEW study on synthetic data with known answers (outcome dates, realized vol, Newey-West errors, no look-ahead out of sample), under a second. Every test checks a known answer or a no-arbitrage fact: the Heston reference, parity, density recovery from noisy quotes, all 27 real expiries, the live loader on simulated Yahoo data (stale quotes, closed market), the surface's calendar no-arbitrage, and the CLI. GitHub Actions runs them on every push with Python 3.12 and 3.13.
 
 ## Limits
 
@@ -170,6 +215,7 @@ Live data comes from Yahoo Finance (free, via yfinance). Run it during US market
 - **Cboe SPXW quotes, 2019-06-26 15:45 snapshot** (Cboe DataShop "Option EOD Summary" format), as published in the open-source [volkit](https://github.com/sitmo/volkit) project. volkit's code is BSD 3-Clause; the quotes are Cboe market data and volkit states no Cboe licence for them, so this repository does not include them: [`tests/data/download.py`](tests/data/download.py) fetches the file from volkit at a pinned commit and checks its SHA-256.
 - **Yahoo Finance** option chains via [yfinance](https://github.com/ranaroussi/yfinance), fetched at run time and never stored here. yfinance's own README notes that the Yahoo Finance API is intended for personal use only and points to [Yahoo's terms of use](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html); only charts and summary numbers derived from it are in this repository, including the daily CSV files in `data/`.
 - **U.S. Treasury daily bill rates** (public domain), quoted in the live result table.
+- **Cboe VIX and SKEW daily closes** since 1990, from Cboe's historical data files, fetched by `python -m rnd.history download` into `data/external/` (git-ignored). Cboe's [terms](https://www.cboe.com/terms) allow one copy for personal non-commercial use and forbid republishing without Cboe's consent, so only summary statistics derived from them are here. The S&P 500 closes for the same study come from Yahoo Finance (`^GSPC`, via yfinance) on the same terms as above.
 
 ## License
 
@@ -186,5 +232,5 @@ Code: [MIT](LICENSE), © 2026 Bliyev Aidan. The data sources above keep their ow
 
 ## Next steps
 
-1. **Fear index:** daily collection has run since 2026-11-24 (first month in Daily data); once a few months have accumulated, compare the series with VIX, SKEW and realized 30-day returns.
+1. **Fear index:** daily collection has run since 2026-11-24 (first month in Daily data), and VIX and SKEW since 1990 stand in for it (History). Once the daily series is long enough, test it on its own against realized 30-day returns.
 2. **Implied vs realized:** compare the density's vol with realized vol.
