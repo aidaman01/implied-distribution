@@ -8,6 +8,7 @@ python tests/test_rnd.py
 python tests/test_daily.py
 python tests/test_history.py
 python tests/test_fed.py
+python tests/test_robust.py
 python -m rnd --demo --out demo.png
 python -m rnd --csv tests/data/spxw_20190626.csv --expiry 2019-07-26 --out spx_2019.png
 python -m rnd --csv tests/data/spxw_20190626.csv --surface --out surface.png
