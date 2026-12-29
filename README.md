@@ -169,10 +169,50 @@ Out of sample, forecasting each day from 2000 with models refitted every 21 days
 
 **What this says.**
 - **VIX predicts realized vol well** (R² 0.52) **and crashes weakly but significantly**: each VIX point adds 0.25 percentage points to the chance of a 10% fall (t 3.2), from 0.2% of days below VIX 15 to 11.5% above 40. Crashes are rare, so R² stays at 0.02.
-- **Options overprice crashes at every VIX level**, by 1.4 to 3.9 times on the stand-in. That is the crash-insurance premium (risk-neutral, not real-world). Taken at face value, the bridge puts the daily series' own probability at roughly three times the real frequency at both ends (2.3 × 0.28% against 0.20% below VIX 15; 0.72 × 9.44% against 2.41% at 25–30), an extrapolation from 20 days.
+- **Options overprice crashes**, by 2.2 times overall (95% interval 1.5–3.7) and by 1.4 to 3.9 times across VIX buckets on the stand-in. That is the crash-insurance premium (risk-neutral, not real-world). Bucket by bucket the evidence is weaker than the point estimates suggest: below VIX 20 the interval includes 1 (Robustness). Taken at face value, the bridge puts the daily series' own probability at roughly three times the real frequency at both ends (2.3 × 0.28% against 0.20% below VIX 15; 0.72 × 9.44% against 2.41% at 25–30), an extrapolation from 20 days.
 - **SKEW adds nothing beyond VIX**: not for vol, not for crashes, not without the crises, not out of sample. Whatever SKEW measures about the far left tail, it did not help forecast the next 30 days in 1990–2026.
 
 Caveats: 20 crash episodes in 35 years is a small number, and the bucket rates rest on a handful each; the stand-in is a lognormal on VIX, not the daily series' density; one month of the daily series is the whole bridge. The tables are summary statistics; the Cboe and Yahoo series themselves are not in this repository (Data sources and licences).
+
+### Robustness
+
+Code: [`rnd/robust.py`](rnd/robust.py); `python -m rnd.robust` after `python -m rnd.history download`. Same 9,273 days.
+
+**Other thresholds, and a logit.** Crash = a 30-day fall of more than 5%, 10% or 15%, each against the stand-in at the same threshold; t-statistics of VIX and SKEW together for the crash indicator, in the linear model above and in a logit (Newey-West errors, 21 lags, in both).
+
+| Fall of more than | Frequency | Episodes | Stand-in | Stand-in / frequency | VIX t, linear / logit | SKEW t, linear / logit |
+|---|---|---|---|---|---|---|
+| 5% | 8.71% | 66 | 16.99% | 1.9 | 4.04 / 4.91 | −0.01 / −0.09 |
+| 10% | 1.81% | 20 | 3.99% | 2.2 | 3.20 / 6.03 | −0.37 / −0.60 |
+| 15% | 0.68% | 7 | 0.95% | 1.4 | 2.29 / 5.92 | −0.00 / −0.22 |
+
+**Intervals for the overpricing ratio** (10% falls), from a moving-block bootstrap with 10,000 resamples and a fixed seed: 21-day blocks as pre-registered for H1, and 126-day blocks because crashes cluster for months.
+
+| VIX | Days | Stand-in / frequency | 95% interval, 21-day blocks | 95% interval, 126-day blocks |
+|---|---|---|---|---|
+| < 15 | 2,960 | 1.4 | 0.4 – ∞ | 0.4 – ∞ |
+| 15–20 | 2,884 | 1.6 | 0.9 – 4.7 | 0.8 – 5.6 |
+| 20–25 | 1,822 | 1.7 | 1.0 – 3.7 | 1.0 – 3.7 |
+| 25–30 | 870 | 3.9 | 2.0 – 14.2 | 1.6 – 21.6 |
+| 30–40 | 529 | 2.9 | 1.4 – 16.0 | 1.2 – 21.9 |
+| > 40 | 208 | 2.2 | 1.1 – 11.7 | 1.4 – ∞ |
+| All | 9,273 | 2.2 | 1.5 – 3.7 | 1.5 – 4.0 |
+
+An upper bound of ∞ means some resamples held no crash in that bucket.
+
+**By decade** (by the day the 30-day window starts):
+
+| Period | Days | Frequency (> 10%) | Episodes | Stand-in / frequency | VIX t, realized vol | SKEW t, realized vol | SKEW t, crash |
+|---|---|---|---|---|---|---|---|
+| 1990s | 2,523 | 0.32% | 2 | 10.4 | 11.22 | −1.08 | 1.30 |
+| 2000s | 2,505 | 4.07% | 10 | 1.4 | 10.16 | −1.43 | −0.11 |
+| 2010s | 2,512 | 0.76% | 3 | 3.2 | 13.13 | 0.32 | −1.03 |
+| 2020s | 1,733 | 2.25% | 5 | 2.0 | 5.37 | −2.06 | −1.66 |
+
+**What holds and what does not.**
+- **SKEW adds nothing, robustly:** not at 5%, 10% or 15%, not in a logit (|t| ≤ 0.60), and in no decade for crashes. Of the eight decade-level t-statistics one passes 1.96 (−2.06, realized vol in the 2020s), about what chance gives across eight tests, and with the sign opposite to a warning: a higher SKEW came before calmer markets.
+- **VIX's signal holds** at every threshold, in the logit, and for realized vol in every decade.
+- **Overpricing holds overall** (2.2, interval 1.5–3.7 or 1.5–4.0) and at every threshold, **but not bucket by bucket below VIX 20,** where the intervals include 1; it is clearest at VIX 25–40. It also moves a lot by decade, from 1.4 in the 2000s, the decade with half of all crash episodes, to 10.4 in the calm 1990s.
 
 ### A real density: the Minneapolis Fed's, 2007–2026
 
@@ -199,7 +239,7 @@ The three episodes are windows starting in April 2008, September 2019 (ending in
 Newey-West errors with 26 (6 months) and 52 (12 months) weekly lags, as the windows overlap.
 
 **What this says.**
-- **Overpricing holds on a real density:** 3.5 times at 6 months and 3.4 at 12, the same order as the VIX stand-in at 30 days (1.4–3.9), but resting on three and two episodes.
+- **Overpricing holds on a real density:** 3.5 times at 6 months and 3.4 at 12, the same order as the VIX stand-in at 30 days (2.2 overall), but resting on three and two episodes.
 - **The density's sd carries what VIX carries:** at 6 months the two correlate at 0.94, and VIX alone explains 6-month realized vol about as well (R² 0.139 against 0.131).
 - **Its skew adds nothing significant,** for vol or falls, at either horizon (|t| ≤ 1.61), as with SKEW at 30 days. Skew does change the probability itself: at 6 months the Fed's 7.67% compares with 6.50% for a lognormal with the same mean and sd.
 - **Six months is too far to forecast much:** R² 0.13, against 0.52 for VIX over 30 days.
@@ -242,7 +282,7 @@ Live data comes from Yahoo Finance (free, via yfinance). Run it during US market
 
 ## Tests
 
-`python tests/test_rnd.py`: 18 tests, about 65 seconds on a MacBook Air (M-series); most of it is the 27-expiry surface fit. `python tests/test_daily.py`: 24 tests of the daily snapshot on simulated Yahoo data, without network, about 11 seconds. `python tests/test_history.py`: 11 tests of the VIX/SKEW study on synthetic data with known answers (outcome dates, realized vol, Newey-West errors, no look-ahead out of sample), under a second. `python tests/test_fed.py`: 7 tests of the Minneapolis Fed study (parsing, the −0.20 log threshold, outcome dates, calibration, a skew that should not matter), under a second. Every test checks a known answer or a no-arbitrage fact: the Heston reference, parity, density recovery from noisy quotes, all 27 real expiries, the live loader on simulated Yahoo data (stale quotes, closed market), the surface's calendar no-arbitrage, and the CLI. GitHub Actions runs them on every push with Python 3.12 and 3.13.
+`python tests/test_rnd.py`: 18 tests, about 65 seconds on a MacBook Air (M-series); most of it is the 27-expiry surface fit. `python tests/test_daily.py`: 24 tests of the daily snapshot on simulated Yahoo data, without network, about 11 seconds. `python tests/test_history.py`: 11 tests of the VIX/SKEW study on synthetic data with known answers (outcome dates, realized vol, Newey-West errors, no look-ahead out of sample), under a second. `python tests/test_fed.py`: 7 tests of the Minneapolis Fed study (parsing, the −0.20 log threshold, outcome dates, calibration, a skew that should not matter), under a second. `python tests/test_robust.py`: 5 tests of the robustness checks (the logit against direct maximization, bootstrap blocks and intervals, thresholds, decades), under a second. Every test checks a known answer or a no-arbitrage fact: the Heston reference, parity, density recovery from noisy quotes, all 27 real expiries, the live loader on simulated Yahoo data (stale quotes, closed market), the surface's calendar no-arbitrage, and the CLI. GitHub Actions runs them on every push with Python 3.12 and 3.13.
 
 ## Limits
 
