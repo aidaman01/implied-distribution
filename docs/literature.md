@@ -15,6 +15,7 @@ Last updated 2026-12-29.
 | Daily 30-day density series, collected automatically since 2026-11-24 | The Minneapolis Fed publishes weekly densities 6 and 12 months out since 2007 | Daily, constant 30-day maturity as in the VIX, free data, open code, pre-registered test |
 | Options overprice 30-day falls of more than 10% at every VIX level (1.4-3.9 times) | The crash-risk premium is well documented (Bollerslev and Todorov 2011 and later work) | Only a simple calibration table by VIX bucket |
 | Cboe's SKEW adds nothing to VIX for 30-day realized vol or falls of more than 10%, 1990-2026, in and out of sample | Bevilacqua and Tunaru (2021): the total SKEW loses its predictive power in their robustness checks; its put-only part (SKEW-) keeps it. They control for other tail measures, not for VIX | The VIX control, 35 years, out-of-sample test, 10% / 30-day definition. SKEW- cannot be rebuilt here (needs historical option quotes) |
+| On the Minneapolis Fed's real option-implied densities (weekly, 2007-2026): falls overpriced about 3.5 times at 6 months, and skew adds nothing beyond the density's sd (\|t\| <= 1.61 at 6 and 12 months) | The Fed publishes the series; no test of it against outcomes found so far | The same SKEW-beyond-VIX question on a real density, not an index. Only 3 episodes at 6 months |
 | The daily tail and SKEW moved in opposite directions over 20 days | Not seen elsewhere so far | An observation only; needs a longer series |
 
 ## Sources

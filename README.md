@@ -174,6 +174,38 @@ Out of sample, forecasting each day from 2000 with models refitted every 21 days
 
 Caveats: 20 crash episodes in 35 years is a small number, and the bucket rates rest on a handful each; the stand-in is a lognormal on VIX, not the daily series' density; one month of the daily series is the whole bridge. The tables are summary statistics; the Cboe and Yahoo series themselves are not in this repository (Data sources and licences).
 
+### A real density: the Minneapolis Fed's, 2007–2026
+
+**Why.** The stand-in above is a lognormal on VIX, so it has no shape, and SKEW is an index, not a density. The Federal Reserve Bank of Minneapolis publishes weekly statistics of S&P 500 densities derived from option prices (a smile fitted to SPX option trades, then Breeden-Litzenberger), 6 and 12 months out, since January 2007: the mean, sd and skewness of the log return and the probability of a large decline. That allows the same two questions on a real density: does it overprice falls, and does its shape (skew) add anything beyond its variance? Code: [`rnd/fed.py`](rnd/fed.py); `python -m rnd.fed download`, then `python -m rnd.fed report`. Weeks up to 2026-11-18, outcomes up to 2026-12-24.
+
+**What the Fed's probability means.** Its "large decline" (`prDec`, labelled −20) is a log return below −0.20, a price fall of 18.1%, not 20%: in all 1,667 weeks of the two series the 10th percentile lies below −0.20 exactly when that probability exceeds 10%, while against ln 0.8 (a 20% price fall) 200 weeks disagree. So a fall here is a log return below −0.20 from the week's close to the close 183 days (6 months) or 365 days later. One 12-month week labelled as 6 months (2013-03-07) is dropped.
+
+| 6 months ahead, by tercile of the Fed's probability | Weeks | Fed probability | Fell | Episodes | Fed / fell |
+|---|---|---|---|---|---|
+| Low | 271 | 4.13% | 0.00% | 0 | – |
+| Middle | 271 | 6.63% | 1.11% | 2 | 6.0 |
+| High | 271 | 12.24% | 5.54% | 2 | 2.2 |
+| All | 813 | 7.67% | 2.21% | 3 | 3.5 |
+
+The three episodes are windows starting in April 2008, September 2019 (ending in the March 2020 fall) and December 2021. Twelve months ahead: 786 weeks, Fed probability 13.16% against 3.82% of weeks that fell, ratio 3.4, two episodes (2007–2008 and 2021–2022).
+
+| Outcome | Base predictor | Coefficient (t) | R², base | R², base + skew | Skew (t) |
+|---|---|---|---|---|---|
+| Realized vol, next 6 months | Fed sd, annualized | 0.55 (3.4) | 0.131 | 0.152 | 6.4 (1.13) |
+| Fell, next 6 months (0 or 1) | Lognormal probability from the Fed's mean and sd | 0.26 (1.4) | 0.010 | 0.028 | 0.10 (0.73) |
+| Realized vol, next 12 months | Fed sd, annualized | 0.38 (1.9) | 0.058 | 0.132 | 12.0 (1.61) |
+| Fell, next 12 months (0 or 1) | Lognormal probability from the Fed's mean and sd | 0.32 (1.4) | 0.012 | 0.079 | 0.28 (1.31) |
+
+Newey-West errors with 26 (6 months) and 52 (12 months) weekly lags, as the windows overlap.
+
+**What this says.**
+- **Overpricing holds on a real density:** 3.5 times at 6 months and 3.4 at 12, the same order as the VIX stand-in at 30 days (1.4–3.9), but resting on three and two episodes.
+- **The density's sd carries what VIX carries:** at 6 months the two correlate at 0.94, and VIX alone explains 6-month realized vol about as well (R² 0.139 against 0.131).
+- **Its skew adds nothing significant,** for vol or falls, at either horizon (|t| ≤ 1.61), as with SKEW at 30 days. Skew does change the probability itself: at 6 months the Fed's 7.67% compares with 6.50% for a lognormal with the same mean and sd.
+- **Six months is too far to forecast much:** R² 0.13, against 0.52 for VIX over 30 days.
+
+Caveats: the windows overlap and there are three episodes, so the falls column is close to anecdotal. The Fed's 6-month density uses the listed expiry nearest 6 months (5 to 7 months away for quarterly expiries, by its methodology note), while outcomes are measured at exactly 183 days. The tables are summary statistics; the Fed's file is not in this repository. What is known in the literature and what is new here: [`docs/literature.md`](docs/literature.md).
+
 ## Pre-registered test of the daily series
 
 Written on 2026-12-27, before the data exist, so that the eventual test cannot be fitted to them. The analysis code does not exist yet; when it is written it must follow these definitions, and any departure will be reported as one.
@@ -210,7 +242,7 @@ Live data comes from Yahoo Finance (free, via yfinance). Run it during US market
 
 ## Tests
 
-`python tests/test_rnd.py`: 18 tests, about 65 seconds on a MacBook Air (M-series); most of it is the 27-expiry surface fit. `python tests/test_daily.py`: 24 tests of the daily snapshot on simulated Yahoo data, without network, about 11 seconds. `python tests/test_history.py`: 11 tests of the VIX/SKEW study on synthetic data with known answers (outcome dates, realized vol, Newey-West errors, no look-ahead out of sample), under a second. Every test checks a known answer or a no-arbitrage fact: the Heston reference, parity, density recovery from noisy quotes, all 27 real expiries, the live loader on simulated Yahoo data (stale quotes, closed market), the surface's calendar no-arbitrage, and the CLI. GitHub Actions runs them on every push with Python 3.12 and 3.13.
+`python tests/test_rnd.py`: 18 tests, about 65 seconds on a MacBook Air (M-series); most of it is the 27-expiry surface fit. `python tests/test_daily.py`: 24 tests of the daily snapshot on simulated Yahoo data, without network, about 11 seconds. `python tests/test_history.py`: 11 tests of the VIX/SKEW study on synthetic data with known answers (outcome dates, realized vol, Newey-West errors, no look-ahead out of sample), under a second. `python tests/test_fed.py`: 7 tests of the Minneapolis Fed study (parsing, the −0.20 log threshold, outcome dates, calibration, a skew that should not matter), under a second. Every test checks a known answer or a no-arbitrage fact: the Heston reference, parity, density recovery from noisy quotes, all 27 real expiries, the live loader on simulated Yahoo data (stale quotes, closed market), the surface's calendar no-arbitrage, and the CLI. GitHub Actions runs them on every push with Python 3.12 and 3.13.
 
 ## Limits
 
@@ -230,6 +262,7 @@ Live data comes from Yahoo Finance (free, via yfinance). Run it during US market
 - **Yahoo Finance** option chains via [yfinance](https://github.com/ranaroussi/yfinance), fetched at run time and never stored here. yfinance's own README notes that the Yahoo Finance API is intended for personal use only and points to [Yahoo's terms of use](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html); only charts and summary numbers derived from it are in this repository, including the daily CSV files in `data/`.
 - **U.S. Treasury daily bill rates** (public domain), quoted in the live result table.
 - **Cboe VIX and SKEW daily closes** since 1990, from Cboe's historical data files, fetched by `python -m rnd.history download` into `data/external/` (git-ignored). Cboe's [terms](https://www.cboe.com/terms) allow one copy for personal non-commercial use and forbid republishing without Cboe's consent, so only summary statistics derived from them are here. The S&P 500 closes for the same study come from Yahoo Finance (`^GSPC`, via yfinance) on the same terms as above.
+- **Federal Reserve Bank of Minneapolis, [market-based probabilities](https://www.minneapolisfed.org/banking/current-and-historical-market-based-probabilities)**: weekly statistics of S&P 500 option-implied densities since 2007, fetched by `python -m rnd.fed download` into `data/external/` (git-ignored). The Bank's [disclaimer](https://www.minneapolisfed.org/site-information/disclaimer) allows use "for research and informational purposes only" and does not mention redistribution, so only summary statistics derived from it are here.
 
 ## License
 
@@ -242,6 +275,9 @@ Code: [MIT](LICENSE), © 2026 Bliyev Aidan. The data sources above keep their ow
 - Gatheral, J. and Jacquier, A. (2014). Arbitrage-free SVI volatility surfaces. *Quantitative Finance*, 14(1), 59–71.
 - Lee, R. W. (2004). The moment formula for implied volatility at extreme strikes. *Mathematical Finance*, 14(3), 469–480.
 - Cboe. [*Volatility Index Methodology: Cboe Volatility Index*](https://cdn.cboe.com/resources/indices/governance/Volatility_Index_Methodology_Cboe_Volatility_Index.pdf) (30 Day Bracket, constant 30-day maturity).
+- Bevilacqua, M. and Tunaru, R. (2021). The SKEW index: Extracting what has been left. *Journal of Financial Stability*, 53, 100816.
+- Federal Reserve Bank of Minneapolis. [*Methodology for Estimating Market Probability Density Functions*](https://www.minneapolisfed.org/-/media/files/banking/mpd/methodology.pdf).
+- Shimko, D. (1993). Bounds of probability. *Risk*, 6(4), 33–37.
 - Heston, S. L. (1993). A closed-form solution for options with stochastic volatility with applications to bond and currency options. *Review of Financial Studies*, 6(2), 327–343.
 
 ## Next steps
