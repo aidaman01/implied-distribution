@@ -123,13 +123,17 @@ def ols_nw(y, X, lags: int = NW_LAGS):
     bread = np.linalg.inv(X.T @ X)
     beta = bread @ X.T @ y
     u = y - X @ beta
-    g = X * u[:, None]
+    variance = np.maximum(np.diag(bread @ nw_meat(X * u[:, None], lags) @ bread), 0)  # a perfect fit can round to -0
+    return beta, np.sqrt(variance), 1 - u.var() / y.var()
+
+
+def nw_meat(g: np.ndarray, lags: int) -> np.ndarray:
+    """Newey-West (Bartlett) long-run covariance of the rows of g, the per-observation scores."""
     meat = g.T @ g
     for lag in range(1, lags + 1):
         cross = g[lag:].T @ g[:-lag]
         meat += (1 - lag / (lags + 1)) * (cross + cross.T)
-    variance = np.maximum(np.diag(bread @ meat @ bread), 0)  # a perfect fit can round to -0
-    return beta, np.sqrt(variance), 1 - u.var() / y.var()
+    return meat
 
 
 def exclude(df: pd.DataFrame, windows=CRISES) -> pd.DataFrame:
